@@ -27,7 +27,8 @@ outputs = [
 [[inputs]]
 name = "qualifying-lfp-content-ids"
 
-# How a content ID is resolved to the Dandiset and path the DANDI API needs to hand back a URL.
+# Each content ID's Dandiset and path. The file is streamed by its content ID, so the path only says
+# whether it is an HDF5 blob or a Zarr store, and names the asset in an error log.
 [[inputs]]
 name = "content-id-to-usage-dandiset-path"
 

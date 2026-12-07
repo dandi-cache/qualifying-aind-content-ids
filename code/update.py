@@ -18,15 +18,31 @@ import spikeinterface
 #: than because the session does not qualify.
 ERROR_IDS = "error_ids.jsonl"
 
-# Resolving an asset and reading it through SpikeInterface fail for unrelated reasons, and a week
-# of failures is only triageable when each kind has its own log.
+# Reading a session through SpikeInterface has a log of its own, so a week of its failures is
+# triageable apart from anything unexpected.
 STAGES = {
-    "retrieving asset information from the DANDI API": "dandi_api_errors.txt",
     "validating SpikeInterface metadata": "spikeinterface_errors.txt",
 }
 
 # A series must run for longer than this, in seconds, for the pipeline to process it.
 MINIMUM_DURATION_SECONDS = 120
+
+
+def content_url(*, content_id: str, path: str) -> str:
+    """The public URL of the content a content ID names, for a streaming reader.
+
+    Not looked up by path through the DANDI API. The API finds a path in the Dandiset's most recent
+    published version, while upstream lists a path from whichever version holds it, often only the
+    draft, so an asset added since the last publication was not found. A path can also hold other
+    content in another version. The content ID names exactly the bytes this cache answers for.
+
+    The path only says whether the content is an HDF5 blob or a Zarr store.
+    """
+    if dandi_cache.nwb.is_zarr_path(path):
+        url = dandi_cache.s3.zarr_url(content_id)
+    else:
+        url = dandi_cache.s3.blob_url(content_id)
+    return url
 
 
 def lasts_long_enough(recording, /) -> bool:
@@ -125,15 +141,12 @@ def main() -> None:
             and dandi_cache.nwb.is_nwb_path(dandi_cache.api.split_location(location)[1])
         )
 
-    resolver = dandi_cache.api.AssetResolver()
-
     def assess(content_id, item) -> bool:
         dandiset_id, path = dandi_cache.api.split_location(usage_dandiset_paths[content_id])
         # Reported with any failure, so an error log names the asset rather than only its content ID.
         item.context.update({"dandiset ID": dandiset_id, "path": path})
 
-        item.stage = "retrieving asset information from the DANDI API"
-        url = resolver.content_url(dandiset_id, path)
+        url = content_url(content_id=content_id, path=path)
         item.context["URL"] = url
 
         item.stage = "validating SpikeInterface metadata"
