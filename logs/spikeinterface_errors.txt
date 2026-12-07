@@ -19645,3 +19645,30 @@ Traceback (most recent call last):
 Exception: There are no channel locations
 
 
+Error while validating SpikeInterface metadata for `2e15113c-51fd-41e8-9d36-5dbe3a98b18d` (dandiset ID 000059, path sub-MS12/sub-MS12_ses-Peter-MS12-170720-093528-concat_behavior+ecephys.nwb, URL https://dandiarchive.s3.amazonaws.com/blobs/2e1/511/2e15113c-51fd-41e8-9d36-5dbe3a98b18d)!
+
+<class 'Exception'>: There are no channel locations
+
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.13/site-packages/dandi_cache_utils/_runner.py", line 282, in attempt
+    value = process(item, scope) if takes_scope else process(item)
+            ~~~~~~~^^^^^^^^^^^^^
+  File "/workspace/code/update.py", line 153, in assess
+    return session_qualifies(url)
+  File "/workspace/code/update.py", line 108, in session_qualifies
+    if not pipeline_can_process(recording):
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+  File "/workspace/code/update.py", line 84, in pipeline_can_process
+    and _local_utils.has_channel_locations(recording)
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+  File "/workspace/code/_local_utils.py", line 48, in has_channel_locations
+    return not numpy.isnan(recording.get_channel_locations()).any()
+                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/opt/venv/lib/python3.13/site-packages/spikeinterface/core/baserecording.py", line 837, in get_channel_locations
+    return super().get_channel_locations(channel_ids=channel_ids, axes=axes)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.13/site-packages/spikeinterface/core/baserecordingsnippets.py", line 364, in get_channel_locations
+    raise Exception("There are no channel locations")
+Exception: There are no channel locations
+
+
