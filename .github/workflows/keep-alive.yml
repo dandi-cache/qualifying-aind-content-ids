@@ -1,0 +1,30 @@
+name: Keep alive
+
+# Dispatched by a successful update that neither chained nor found a run waiting.
+# The keep-alive environment's wait timer holds the job for the interval without a runner, and then
+# it dispatches the next update, so updates keep coming when GitHub's scheduler falls behind (#85).
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+# Its own group, never the update's: a keep-alive waiting out its timer must not hold up an
+# update, nor be cancelled by one.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  QueueUpdate:
+    runs-on: ubuntu-latest
+    environment:
+      name: keep-alive
+      deployment: false
+    permissions:
+      actions: write
+    timeout-minutes: 5
+    steps:
+      - uses: dandi-cache/dandi-cache-action/queue-update@v9
+        with:
+          token: ${{ github.token }}

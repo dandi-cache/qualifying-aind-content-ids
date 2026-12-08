@@ -42,10 +42,12 @@ jobs:
     # So a hung network read cannot burn a full six hours.
     timeout-minutes: 330
     steps:
-      - uses: dandi-cache/dandi-cache-action@v8
+      - uses: dandi-cache/dandi-cache-action@v9
         with:
           token: ${{ secrets._GITHUB_API_KEY }}
           testing: ${{ inputs.testing || false }}
           limit: ${{ inputs.limit || '' }}
+          # Must not exceed the wait timer on the keep-alive environment that keep-alive.yml waits on.
+          keep-alive-minutes: 60
           mail-username: ${{ secrets.MAIL_USERNAME }}
           mail-password: ${{ secrets.MAIL_PASSWORD }}
