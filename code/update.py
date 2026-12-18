@@ -27,6 +27,10 @@ STAGES = {
 # A series must run for longer than this, in seconds, for the pipeline to process it.
 MINIMUM_DURATION_SECONDS = 120
 
+# The slowest session assessed so far took about four minutes, so this only stops a read that has
+# stalled, well inside the batch's own time limit.
+ASSESSMENT_TIMEOUT_SECONDS = 30 * 60
+
 
 def content_url(*, content_id: str, path: str) -> str:
     """The public URL of the content a content ID names, for a streaming reader.
@@ -150,7 +154,9 @@ def main() -> None:
         item.context["URL"] = url
 
         item.stage = "validating SpikeInterface metadata"
-        return session_qualifies(url)
+        # In a child process, so each session's memory is returned when it ends instead of piling up
+        # across the batch, and a session too large for the runner kills only its child.
+        return dandi_cache.run_isolated(session_qualifies, arguments=(url,), timeout_seconds=ASSESSMENT_TIMEOUT_SECONDS)
 
     dandi_cache.run_incremental_update(
         dataset,
