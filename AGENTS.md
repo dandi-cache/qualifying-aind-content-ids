@@ -18,7 +18,7 @@ This is the exception to "fix it in `dandi-cache-utils`" above, and a change her
 
 - Only the qualifying caches ask these questions, and SpikeInterface is a heavy dependency whose API moves between releases (0.105 stopped re-exporting the extractor classes, which is why it is pinned). The shared library and its base image carry what every cache needs, so they stay free of it.
 - A fix or a new rule goes in this repository, whichever file it lands in. If a sibling cache needs the same plumbing, copy it there: the duplication is deliberate, and it keeps each cache's image and pin its own.
-- Keep the rules that carry the reasoning, and the order they are applied in, in `code/update.py`, so the logic that decides a session reads on its own. Plain conditions (`is_<something>`, `has_<something>`) and the SpikeInterface plumbing belong in `code/_local_utils.py`, which is named `local` so it is never mistaken for the upstream `dandi_cache_utils`. Module-level constants go in `code/_globals.py`.
+- Keep the rules that carry the reasoning, and the order they are applied in, in `code/update.py`, so the logic that decides a session reads on its own. Plain conditions asked of a recording (`is_<something>`, `has_<something>`) and the SpikeInterface plumbing belong in `code/_local_utils.py`, which is named `local` so it is never mistaken for the upstream `dandi_cache_utils`. Module-level constants go in `code/_globals.py`.
 
 ## When a cache fails, fix it where it came from
 
@@ -57,6 +57,7 @@ The template's [`dandi-s3-network-inputs` skill](https://github.com/dandi-cache/
 - For external dependencies, use the full module import style (`import xyz; xyz.abc`) rather than `from xyz import abc`.
   Never alias an import (`import xyz as x`).
 - Define functions at module level rather than inside another function whenever possible.
+  A short lambda passed as a callback can stay where it is passed.
 - Prefer assigning return values to named locals before `return` when it improves readability and debugger breakpoint placement.
 - Avoid excessive em-dashes, colons, and semicolons in written text such as documentation.
   Prefer breaking into separate, shorter sentences instead.
@@ -82,9 +83,11 @@ If a cache does grow tests:
 - Locally: `uv run --project envs --extra local python code/update.py --testing`.
 - One asset on its own: `PYTHONPATH=code uv run --project envs --extra local python -c "import update; print(update.assess_asset(content_id='<content_id>', path='<path>'))"`.
   This takes seconds for most files.
-  The path only tells an HDF5 blob from a Zarr store.
+  Take the path from `content-id-to-usage-dandiset-path`.
+  It only tells an HDF5 blob from a Zarr store.
   To spot check the output, pick random keys from the published `qualifying_aind_content_ids` and compare each result with the recorded value.
-  A recorded `false` has one of three origins.
+  A value recorded before #86 (December 2026) can come from another file at the same path, and then the function's answer is the right one.
+  Otherwise, a recorded `false` has one of three origins.
   - The session does not qualify.
     The function returns `False`.
   - The assessment failed, so the content ID is in `error_ids`.

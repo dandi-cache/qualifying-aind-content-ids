@@ -132,7 +132,7 @@ def is_assessable(*, location: dict | None, is_valid: bool | None) -> bool:
 
 
 def assess_asset(*, content_id: str, path: str) -> bool:
-    """This cache's answer for one asset, computed from nothing but its content ID and path.
+    """Whether one asset's session qualifies, computed from nothing but its content ID and path.
 
     It reads no dataset and no upstream cache, so it can be called on its own to check a recorded
     value (see `AGENTS.md`). Whatever goes wrong while reading the asset is raised to the caller.
