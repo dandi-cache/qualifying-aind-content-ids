@@ -10,8 +10,10 @@ stage-routed error logs, the output paths, and testing mode -- comes from `dandi
 which the runtime image carries.
 """
 
+import functools
+
 import _local_utils
-import dandi_cache_utils as dandi_cache
+import dandi_cache_utils
 import spikeinterface
 
 #: The side output: which of the `false` entries are false because the assessment failed, rather
@@ -42,10 +44,10 @@ def content_url(*, content_id: str, path: str) -> str:
 
     The path only says whether the content is an HDF5 blob or a Zarr store.
     """
-    if dandi_cache.nwb.is_zarr_path(path):
-        url = dandi_cache.s3.zarr_url(content_id)
+    if dandi_cache_utils.nwb.is_zarr_path(path):
+        url = dandi_cache_utils.s3.zarr_url(content_id)
     else:
-        url = dandi_cache.s3.blob_url(content_id)
+        url = dandi_cache_utils.s3.blob_url(content_id)
     return url
 
 
@@ -115,8 +117,48 @@ def session_qualifies(url: str, /) -> bool:
     return any_sorted
 
 
+def is_assessable(*, location: dict | None, is_valid: bool | None) -> bool:
+    """Whether a content ID can be assessed yet, rather than left for a later run.
+
+    Takes what the two upstream caches answer for that content ID, or None where they have no
+    answer. A content ID upstream has not yet resolved to a path, or not yet judged valid, is
+    waiting on that cache rather than on this one.
+    """
+    return (
+        location is not None
+        and is_valid is True
+        and dandi_cache_utils.nwb.is_nwb_path(dandi_cache_utils.api.split_location(location)[1])
+    )
+
+
+def assess_asset(*, content_id: str, path: str) -> bool:
+    """Whether one asset's session qualifies, computed from nothing but its content ID and path.
+
+    It reads no dataset and no upstream cache, so it can be called on its own to check a recorded
+    value (see `AGENTS.md`). Whatever goes wrong while reading the asset is raised to the caller.
+    """
+    url = content_url(content_id=content_id, path=path)
+    # In a child process, so each session's memory is returned when it ends instead of piling up
+    # across the batch, and a session too large for the runner kills only its child.
+    qualifies = dandi_cache_utils.run_isolated(
+        session_qualifies, arguments=(url,), timeout_seconds=ASSESSMENT_TIMEOUT_SECONDS
+    )
+    return qualifies
+
+
+def assess_candidate(content_id: str, item, /, *, usage_dandiset_paths: dict) -> bool:
+    """Assess one candidate of the batch, naming its asset on `item` in case that fails."""
+    dandiset_id, path = dandi_cache_utils.api.split_location(usage_dandiset_paths[content_id])
+    # Reported with any failure, so an error log names the asset rather than only its content ID.
+    item.context.update({"dandiset ID": dandiset_id, "path": path})
+    item.context["URL"] = content_url(content_id=content_id, path=path)
+
+    item.stage = "validating SpikeInterface metadata"
+    return assess_asset(content_id=content_id, path=path)
+
+
 def main() -> None:
-    dataset, arguments = dandi_cache.open_dataset()
+    dataset, arguments = dandi_cache_utils.open_dataset()
     qualifying_lfp = dataset.read_input("qualifying-lfp-content-ids")
     usage_dandiset_paths = dataset.read_input("content-id-to-usage-dandiset-path")
     validity = dataset.read_input("content-id-to-valid-nwb-file")
@@ -132,42 +174,22 @@ def main() -> None:
         if validity.get(content_id) is False:
             assessed[content_id] = False
 
-    def is_assessable(content_id: str, /) -> bool:
-        """Whether this content ID can be assessed yet, rather than left for a later run.
-
-        A content ID upstream has not yet resolved to a path, or not yet judged valid, is waiting
-        on that cache rather than on this one.
-        """
-        location = usage_dandiset_paths.get(content_id)
-        return (
-            location is not None
-            and validity.get(content_id) is True
-            and dandi_cache.nwb.is_nwb_path(dandi_cache.api.split_location(location)[1])
-        )
-
-    def assess(content_id, item) -> bool:
-        dandiset_id, path = dandi_cache.api.split_location(usage_dandiset_paths[content_id])
-        # Reported with any failure, so an error log names the asset rather than only its content ID.
-        item.context.update({"dandiset ID": dandiset_id, "path": path})
-
-        url = content_url(content_id=content_id, path=path)
-        item.context["URL"] = url
-
-        item.stage = "validating SpikeInterface metadata"
-        # In a child process, so each session's memory is returned when it ends instead of piling up
-        # across the batch, and a session too large for the runner kills only its child.
-        return dandi_cache.run_isolated(session_qualifies, arguments=(url,), timeout_seconds=ASSESSMENT_TIMEOUT_SECONDS)
-
-    dandi_cache.run_incremental_update(
+    dandi_cache_utils.run_incremental_update(
         dataset,
-        candidates=[content_id for content_id in candidates if is_assessable(content_id)],
-        process=assess,
+        candidates=[
+            content_id
+            for content_id in candidates
+            if is_assessable(location=usage_dandiset_paths.get(content_id), is_valid=validity.get(content_id))
+        ],
+        # The runner passes `item` only to a `process` with two positional parameters, so the lookup
+        # is bound by keyword.
+        process=functools.partial(assess_candidate, usage_dandiset_paths=usage_dandiset_paths),
         recorded=assessed,
         limit=dataset.limit(arguments.limit),
         # A session whose assessment failed is recorded as not qualifying, which is what the
         # pipeline would conclude too, and `error_ids` is what keeps the two kinds of `false`
         # apart. Retrying it would only fail the same way.
-        on_failure=dandi_cache.RECORD,
+        on_failure=dandi_cache_utils.RECORD,
         failure_value=False,
         on_error=lambda content_id, _item: error_ids.add(content_id),
         on_write=lambda: dataset.write_output_ids(error_ids, ERROR_IDS),
