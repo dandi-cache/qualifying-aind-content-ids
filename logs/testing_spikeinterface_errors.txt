@@ -14,3 +14,22 @@ Traceback (most recent call last):
 Exception: There are no channel locations
 
 
+Error while validating SpikeInterface metadata for `00116184-d6db-4092-89ca-81222a2be50b` (dandiset ID 000574, path sub-02/sub-02_ses-01.nwb, URL https://dandiarchive.s3.amazonaws.com/blobs/001/161/00116184-d6db-4092-89ca-81222a2be50b)!
+
+<class 'Exception'>: There are no channel locations
+
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.13/site-packages/dandi_cache_utils/_runner.py", line 288, in attempt
+    value = process(item, scope) if takes_scope else process(item)
+            ~~~~~~~^^^^^^^^^^^^^
+  File "/workspace/code/update.py", line 157, in assess_candidate
+    return assess_asset(content_id=content_id, path=path)
+  File "/workspace/code/update.py", line 143, in assess_asset
+    qualifies = dandi_cache_utils.run_isolated(
+        session_qualifies, arguments=(url,), timeout_seconds=ASSESSMENT_TIMEOUT_SECONDS
+    )
+  File "/opt/venv/lib/python3.13/site-packages/dandi_cache_utils/_isolation.py", line 83, in run_isolated
+    raise value
+Exception: There are no channel locations
+
+
