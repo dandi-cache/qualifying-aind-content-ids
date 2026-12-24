@@ -55,6 +55,8 @@ The template's [`dandi-s3-network-inputs` skill](https://github.com/dandi-cache/
 - Always add new imports at the top of the file.
   The only exception is a local import that avoids a circular dependency.
 - For external dependencies, use the full module import style (`import xyz; xyz.abc`) rather than `from xyz import abc`.
+  Never alias an import (`import xyz as x`).
+- Define functions at module level rather than inside another function whenever possible.
 - Prefer assigning return values to named locals before `return` when it improves readability and debugger breakpoint placement.
 - Avoid excessive em-dashes, colons, and semicolons in written text such as documentation.
   Prefer breaking into separate, shorter sentences instead.
@@ -78,4 +80,15 @@ If a cache does grow tests:
 ## Verifying a change
 
 - Locally: `uv run --project envs --extra local python code/update.py --testing`.
+- One asset on its own: `PYTHONPATH=code uv run --project envs --extra local python -c "import update; print(update.assess_asset(content_id='<content_id>', path='<path>'))"`.
+  This takes seconds for most files.
+  The path only tells an HDF5 blob from a Zarr store.
+  To spot check the output, pick random keys from the published `qualifying_aind_content_ids` and compare each result with the recorded value.
+  A recorded `false` has one of three origins.
+  - The session does not qualify.
+    The function returns `False`.
+  - The assessment failed, so the content ID is in `error_ids`.
+    The function raises, unless the cause has gone away since.
+  - `content-id-to-valid-nwb-file` found the file invalid, so it was never assessed.
+    The function does not reproduce that answer.
 - Then through the real pipeline: dispatch `Update` with `testing: true` and confirm it writes `derivatives/testing_<cache_name>.jsonl` and leaves the real cache untouched.
