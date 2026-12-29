@@ -86,7 +86,7 @@ If a cache does grow tests:
   Take the path from `content-id-to-usage-dandiset-path`.
   It only tells an HDF5 blob from a Zarr store.
   To spot check the output, pick random keys from the published `qualifying_aind_content_ids` and compare each result with the recorded value.
-  A value recorded before #86 (December 2026) can come from another file at the same path, and then the function's answer is the right one.
+  A record listed as outdated in `code/_globals.py` is known to be wrong until a run replaces it, so there the function's result is the right one.
   Otherwise, a recorded `false` has one of three origins.
   - The session does not qualify.
     The function returns `False`.

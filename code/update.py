@@ -12,6 +12,7 @@ which the runtime image carries.
 
 import functools
 
+import _globals
 import _local_utils
 import dandi_cache_utils
 import spikeinterface
@@ -157,6 +158,18 @@ def assess_candidate(content_id: str, item, /, *, usage_dandiset_paths: dict) ->
     return assess_asset(content_id=content_id, path=path)
 
 
+def find_outdated_records(*, assessed: dict, error_ids: set) -> set:
+    """The listed records that still say what was wrongly recorded."""
+    qualifying = {content_id for content_id, qualifies in assessed.items() if qualifies}
+    # A failure is recorded as `false` too, so one that fails this time must not count as not replaced.
+    outdated = (
+        (_globals.OUTDATED_QUALIFYING & qualifying)
+        | (_globals.OUTDATED_NOT_QUALIFYING - qualifying - error_ids)
+        | (_globals.OUTDATED_FAILED & error_ids)
+    )
+    return outdated
+
+
 def main() -> None:
     dataset, arguments = dandi_cache_utils.open_dataset()
     qualifying_lfp = dataset.read_input("qualifying-lfp-content-ids")
@@ -165,6 +178,11 @@ def main() -> None:
 
     assessed = dataset.read_output_lookup()
     error_ids = dataset.read_output_ids(ERROR_IDS)
+
+    # A dropped record makes its content ID an ordinary candidate, so this run assesses it again.
+    for content_id in find_outdated_records(assessed=assessed, error_ids=error_ids):
+        assessed.pop(content_id, None)
+        error_ids.discard(content_id)
 
     candidates = {content_id for content_id, qualifies in qualifying_lfp.items() if qualifies}
 
